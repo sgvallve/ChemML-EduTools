@@ -16,10 +16,10 @@ The collection is intended for students, educators, and researchers interested i
 
 ## Available Tools
 
-| Interactive tool | Main concepts | Application file |
-| --- | --- | --- |
-| Binary Classification & Performance Metrics Explorer | Binary classification, confusion matrix, accuracy, precision, recall, specificity, and class imbalance | [HTML file](binary_classification_explorer.html) |
-| ROC Curve & Classifier Performance Explorer | Decision thresholds, ROC curves, AUC, classifier performance, and optimal threshold selection | [HTML file](roc_explorer.html) |
+| Interactive tool | Main concepts | Interactive application | Source code |
+|---|---|---|---|
+| Binary Classification & Performance Metrics Explorer | Binary classification, confusion matrix, accuracy, precision, recall, specificity, and class imbalance | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/binary_classification_explorer.html) | [HTML file](binary_classification_explorer.html) |
+| ROC Curve & Classifier Performance Explorer | Decision thresholds, ROC curves, AUC, classifier performance, and optimal threshold selection | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/roc_explorer.html) | [HTML file](roc_explorer.html) |
 
 ## 1. Binary Classification & Performance Metrics Explorer
 
