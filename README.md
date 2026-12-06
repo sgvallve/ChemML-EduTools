@@ -18,11 +18,42 @@ The collection is intended for students, educators, and researchers interested i
 
 | Interactive tool | Main concepts | Interactive application | Source code |
 |---|---|---|---|
-| Cross-Validation & Model Generalization Explorer | K-fold cross-validation, leave-one-out, performance metrics, scaffold splitting, stratification, and model generalization | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/cross_validation_explorer.html) | [HTML file](cross_validation_explorer.html) |
-| Binary Classification & Performance Metrics Explorer | Binary classification, confusion matrix, accuracy, precision, recall, specificity, and class imbalance | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/binary_classification_explorer.html) | [HTML file](binary_classification_explorer.html) |
-| ROC Curve & Classifier Performance Explorer | Decision thresholds, ROC curves, AUC, classifier performance, and optimal threshold selection | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/roc_explorer.html) | [HTML file](roc_explorer.html) |
+| Chemical Dataset Preparation & Curation Explorer | Bioactivity data collection, molecular standardization, duplicate detection, activity labels, decoys, descriptors, fingerprints, quality control, and feature preprocessing | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/01_chemical_dataset_preparation_explorer.html) | [HTML file](animations/01_chemical_dataset_preparation_explorer.html) |
+| Cross-Validation & Model Generalization Explorer | K-fold cross-validation, leave-one-out, performance metrics, scaffold splitting, stratification, and model generalization | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/02_cross_validation_explorer.html) | [HTML file](animations/02_cross_validation_explorer.html) |
+| Binary Classification & Performance Metrics Explorer | Binary classification, confusion matrix, accuracy, precision, recall, specificity, and class imbalance | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/03_binary_classification_explorer.html) | [HTML file](animations/03_binary_classification_explorer.html) |
+| ROC Curve & Classifier Performance Explorer | Decision thresholds, ROC curves, AUC, classifier performance, and optimal threshold selection | [Launch application](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/04_roc_explorer.html) | [HTML file](animations/04_roc_explorer.html) |
 
-## 1. Cross-Validation & Model Generalization Explorer
+## 1. Chemical Dataset Preparation & Curation Explorer
+
+An interactive application designed to illustrate how raw chemical and bioactivity data can be collected, curated, and prepared for machine learning in drug discovery.
+
+The application follows a simulated virtual screening campaign aimed at discovering new inhibitors of the SARS-CoV-2 main protease (Mpro). It presents a 13-stage workflow, combining illustrative Python code in a notebook-style panel with visual previews of the results and contextual educational explanations.
+
+### Main features
+
+- Interactive navigation and animated progression through 13 stages, organized into four phases: data collection, data curation, feature generation and quality control, and machine learning preparation.
+- Collection of bioactivity data from public databases and scientific literature, harmonization of IC50 units, and introduction to pIC50.
+- Molecular structure standardization, duplicate identification using canonical SMILES or InChIKeys, aggregation of comparable activity measurements, and assignment of activity labels.
+- Illustration of decoy selection as an optional strategy for expanding the negative class.
+- Introduction to molecular descriptors, fingerprints, and combined molecular representations, with an example based on RDKit descriptors.
+- Visual exploration of outliers, missing values, constant and low-variance features, and correlations between descriptors.
+- Preparation of a curated dataset, separation of molecular features and activity labels, and introduction to data splitting, imputation, and feature scaling.
+- Dynamic dataset counters, simulated DataFrame previews, and before-and-after scaling examples.
+- Detailed educational explanations and Learn more sections with Python methods and links to relevant databases, software, and documentation.
+
+### Learning objectives
+
+- Understand the main steps involved in preparing chemical datasets for machine learning.
+- Recognize the importance of data provenance, consistent bioactivity measurements, molecular standardization, and duplicate handling.
+- Distinguish experimentally confirmed inactive compounds from decoys and understand the potential biases introduced by decoy selection.
+- Understand the differences between molecular descriptors and fingerprints.
+- Recognize common data quality problems and explore appropriate strategies for handling outliers, missing values, and uninformative or redundant features.
+- Distinguish molecular input features from target variables and recognize potential sources of data leakage.
+- Understand why imputation and scaling parameters should be estimated from training data and consistently applied to validation and test data.
+
+The dataset and results are simulated for educational purposes. Python code is illustrative; the application does not execute Python, query bioactivity databases, or calculate molecular descriptors or decoys using external software.
+
+## 2. Cross-Validation & Model Generalization Explorer
 
 An interactive application designed to illustrate how cross-validation is used to evaluate predictive models and how different data splitting strategies affect the estimation of model performance and generalization.
 
@@ -51,7 +82,7 @@ The application uses a dataset of 100 compounds and simulated prediction outcome
 
 Performance scores are simulated for educational purposes and do not represent results from actual model training. Differences between scenarios illustrate possible outcomes rather than universal effects of a splitting strategy.
 
-## 2. Binary Classification & Performance Metrics Explorer
+## 3. Binary Classification & Performance Metrics Explorer
 
 An interactive application designed to help users understand how binary classification models are evaluated.
 
@@ -76,7 +107,7 @@ Compounds are represented visually according to their experimental activity and 
 - Understand the impact of class imbalance on classification performance.
 - Recognize why high accuracy does not necessarily indicate a good predictive model.
 
-## 3. ROC Curve & Classifier Performance Explorer
+## 4. ROC Curve & Classifier Performance Explorer
 
 An interactive application designed to illustrate how decision thresholds affect binary classification performance and how Receiver Operating Characteristic (ROC) curves are constructed and interpreted.
 
@@ -106,7 +137,7 @@ The application uses a ranked dataset of compounds with known experimental activ
 
 ## How to Use
 
-Each application is distributed as a standalone HTML file. Download the HTML file from the table above and open it in a modern web browser. Alternatively, the applications can be hosted on GitHub Pages for direct browser access.
+Each application is distributed as a standalone HTML file in the `animations/` directory. Download the HTML file from the table above and open it in a modern web browser. Alternatively, the applications can be hosted on GitHub Pages for direct browser access.
 
 No installation, programming knowledge, or additional dependencies are required.
 
