@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chemical Dataset Preparation &amp; Curation Explorer</title>
+  <style>
+    /* 1. Theme and page layout */
+    :root {
+      --navy: #183653;
+      --blue: #e8f2fc;
+      --green: #e4f4e9;
+      --orange: #fff0dd;
+      --purple: #eee8fa;
+      --yellow: #fff4c9;
+      --border: #d6e0e9;
+      --ink: #20354a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f8fb; color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 1440px; margin: auto; padding: 10px 16px; }
+    header { background: var(--navy); color: white; border-radius: 14px; padding: 9px 18px; }
+    h1 { font-size: clamp(22px, 3vw, 32px); margin: 0; }
+    h2 { font-size: 19px; margin: 0 0 10px; }
+    h3 { font-size: 15px; margin: 0 0 8px; }
+    p { margin: 8px 0; }
+    .intro { margin: 7px 4px; }
+    .panel { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 9px; }
+    /* 2. Workflow and dataset counters */
+    #workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .phase { padding: 5px; border-radius: 10px; }
+    .phase:nth-child(1) { background: var(--blue); }
+    .phase:nth-child(2) { background: var(--green); }
+    .phase:nth-child(3) { background: var(--orange); }
+    .phase:nth-child(4) { background: var(--purple); }
+    .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .phase { min-width: 0; }
+    .phase h3 { min-height: 2.5em; }
+    .steps .step { width: 100%; height: 48px; box-sizing: border-box; }
+    button { font: inherit; cursor: pointer; border: 1px solid #aebfce; background: white; color: var(--navy); border-radius: 7px; padding: 7px 12px; }
+    button:hover { background: #e7eff8; }
+    button:focus-visible { outline: 3px solid #e6a323; }
+    button:disabled { opacity: .45; cursor: default; }
+    .step { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 7px 3px; font-size: 12px; line-height: 1.25; }
+    .step.current, .primary { background: var(--navy); color: white; }
+    .step.done { border-color: #42865c; }
+    #overview { display: grid; grid-template-columns: repeat(6,1fr); gap: 8px; margin: 6px 0 3px; }
+    .counter { text-align: center; padding: 3px; background: white; border: 1px solid var(--border); border-radius: 9px; }
+    .counter strong { display: block; font-size: 19px; }
+    .active { color: #167447; } .inactive { color: #b43e48; } .decoy { color: #657487; }
+    #classbar { display: flex; height: 8px; border-radius: 8px; overflow: hidden; background: #e1e7ed; margin-bottom: 6px; }
+    /* 3. Notebook and result workspace */
+    .stage-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .stage-heading h2 { flex: 1; margin: 0; }
+    #workspace { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 12px; }
+    .notebook { background: #f9fbfd; }
+    .cell { display: flex; gap: 10px; margin: 6px 0; }
+    .prompt { color: #32689a; font: 12px monospace; padding-top: 12px; white-space: nowrap; }
+    pre { flex: 1; min-width: 0; margin: 0; padding: 12px; background: white; border: 1px solid #dce3ea; border-left: 4px solid #75a8d1; border-radius: 5px; overflow: auto; font: 12px/1.4 monospace; }
+    .kw { color: #763ca0; font-weight: bold; } .comment { color: #477b58; } .string { color: #a74b29; }
+    .result { min-height: 0; overflow: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+    th, td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--blue); }
+    tr:nth-child(even) td { background: #f7f9fc; }
+    .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+    .tile { background: var(--blue); border: 1px solid var(--border); border-radius: 9px; padding: 6px; flex: 1; text-align: center; min-width: 85px; }
+    .arrow { font-size: 23px; color: #56738c; }
+    .note { background: var(--green); padding: 10px; border-radius: 8px; }
+    .warn { background: var(--orange); padding: 10px; border-radius: 8px; }
+    .reveal { animation: reveal .45s ease both; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    /* Compact workspace: long code and tables scroll independently. */
+    #workspace > .panel { min-width: 0; }
+    #code, #result { max-height: 230px; overflow: auto; }
+    #takeaway h3 { margin: 6px 0 2px; }
+    #takeaway p { margin: 3px 0 6px; }
+    #helpButton { padding: 3px 10px; background: #fffaf0; }
+    .removed { background: #ffe1df !important; color: #a52e38; }
+    .retained { background: #e4f4e9 !important; }
+    /* 4. Controls, teaching message and help */
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+    input[type=range] { flex: 1; min-width: 100px; accent-color: var(--navy); }
+    #takeaway { background: var(--yellow); border: 1px solid #e8d18b; }
+    footer { text-align: center; font-size: 12px; color: #647589; margin: 18px 0 4px; }
+    dialog { max-width: 650px; width: 90%; border: 1px solid var(--border); border-radius: 14px; padding: 22px; color: var(--ink); }
+    dialog::backdrop { background: #152b4480; }
+    /* Compact layout and structured contextual reading */
+    main { padding: 6px 12px; }
+    header { padding: 5px 14px; }
+    header p { margin: 2px 0; }
+    .intro { margin: 4px 2px; font-size: 14px; }
+    .phase h3 { margin-bottom: 3px; font-size: 13px; }
+    .step { padding: 4px 2px; }
+    .counter { padding: 1px; font-size: 12px; }
+    .counter strong { font-size: 17px; }
+    .panel { padding: 6px 9px; }
+    .stage-heading { margin-bottom: 4px; }
+    .cell { margin: 2px 0; }
+    pre { padding: 6px; }
+    th, td { padding: 2px 5px; }
+    table { margin: 3px 0; }
+    .note, .warn { padding: 5px 8px; margin: 4px 0; }
+    .controls { margin: 4px 0; }
+    .controls button { padding: 4px 10px; }
+    #takeaway { line-height: 1.4; }
+    #takeaway h3 { margin: 3px 0 1px; }
+    #takeaway p { margin: 2px 0 4px; }
+    dialog { max-width: 820px; max-height: 85vh; overflow: auto; }
+    #helpText h3 { margin: 14px 0 3px; color: var(--navy); }
+    #helpText p { margin: 6px 0 13px; }
+    #helpText h3 { border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    #helpText code { background: #edf3f8; padding: 2px 4px; border-radius: 3px; }
+    .resource-links { padding-left: 22px; }
+    .resource-links li { margin: 5px 0; }
+    #helpText a { color: #155d9b; }
+    @media(max-width: 900px) { #workflow { grid-template-columns: 1fr 1fr; } #workspace { grid-template-columns: 1fr; } #overview { grid-template-columns: repeat(3,1fr); } }
+    @media(prefers-reduced-motion: reduce) { .reveal { animation: none; } }
+  </style>
+</head>
+<body>
+<main>
+  <!-- Page header and introduction -->
+  <header>
+    <h1>Chemical Dataset Preparation &amp; Curation Explorer</h1>
+    <p>From raw bioactivity data to a machine learning-ready dataset</p>
+  </header>
+  <p class="intro">Imagine that you want to carry out a virtual screening (VS) campaign to discover new inhibitors of the SARS-CoV-2 main protease (Mpro). What steps would you follow to collect and process the information needed to develop a machine learning model? Explore the 13 stages using this simulated dataset and illustrative Python code.</p>
+  <!-- Workflow navigation and persistent dataset overview -->
+  <nav id="workflow" aria-label="Preparation stages"></nav>
+  <section id="overview" aria-label="Dataset overview"></section>
+  <div id="classbar" aria-label="Class distribution"></div>
+  <!-- Main interactive workspace -->
+  <section class="panel">
+    <div class="stage-heading">
+      <h2 id="stageTitle"></h2>
+    </div>
+    <div id="workspace">
+      <div class="panel notebook">
+        <h3>Jupyter Notebook · Python (illustrative)</h3>
+        <div class="cell"><span class="prompt" id="prompt"></span><pre id="code"></pre></div>
+      </div>
+      <div class="panel result">
+        <h3>Result preview · simulated data</h3>
+        <div id="result"></div>
+      </div>
+    </div>
+  </section>
+  <!-- Animation controls -->
+  <div class="controls">
+    <button id="previous">Previous</button>
+    <button id="play" class="primary">▶ Play</button>
+    <button id="pause">Pause</button>
+    <button id="next">Next</button>
+    <button id="reset">Reset</button>
+    <input id="progress" type="range" min="0" max="12" value="0" aria-label="Current stage">
+    <span id="progressText"></span>
+  </div>
+  <!-- Educational explanation: edit the text in the stages array below -->
+  <section id="takeaway" class="panel" aria-live="polite">
+    <h3>What are we doing?</h3>
+    <p id="what"></p>
+    <h3>Why is this step important?</h3>
+    <p id="why"></p>
+    <p><strong>Keep in mind:</strong> <span id="caution"></span></p>
+    <button id="helpButton">Learn more</button>
+  </section>
+  <footer>Chemical Dataset Preparation &amp; Curation Explorer. Designed by Santi Garcia-Vallve. December 2026. Created with ChatGPT (GPT-6.2). All visualizations run locally in your browser.</footer>
+</main>
+<dialog id="helpDialog">
+  <h2 id="helpTitle"></h2>
+  <div id="helpText"></div>
+  <button id="closeHelp">Close</button>
+</dialog>
+<script>
+  'use strict';
+  // ============================================================
+  // SECTION A. EDITABLE EDUCATIONAL CONTENT
+  // Each stage contains its title, Python example, visual result,
+  // explanation, caution, contextual help and dataset counters.
+  // Counters: records, unique compounds, actives, experimental
+  // inactives, decoys, descriptors. Null means not yet determined.
+  // ============================================================
+  const stages = [
+    {
+      title: 'Define the prediction problem',
+      short: 'Define task',
+      counts: [0, 0, null, null, 0, 0],
+      code: `# Define the target and activity thresholds
+TARGET = "SARS-CoV-2 main protease"
+ACTIVE_MAX = 1.0    # µM
+INACTIVE_MIN = 10.0 # µM`,
+      result: `
+<div class="flow">
+        <div class="tile">SARS-CoV-2<br><b>Main protease</b>
+        </div><span class="arrow">→</span>
+        <div class="tile">Binary classification<br><b>Active / inactive</b>
+        </div>
+        </div>
+        <table>
+        <tr><th>Endpoint</th><th>Decision</th>
+        </tr>
+        <tr><td>IC50 ≤ 1 µM</td><td class="active">Active (1)</td>
+        </tr>
+        <tr><td>1 &lt; IC50 &lt; 10 µM</td><td>Intermediate · exclude</td>
+        </tr>
+        <tr><td>IC50 ≥ 10 µM</td><td class="inactive">Inactive (0)</td>
+        </tr>
+        </table>
+      `,
+      what: "The first step is to define the biological target, the experimental endpoint and the prediction task. Here the aim is to predict inhibition of SARS-CoV-2 main protease from molecular structure. IC50 ≤ 1 µM defines actives, IC50 ≥ 10 µM defines inactives, and intermediate values are excluded.",
+      why: 'Define the biological target, experimental endpoint and prediction task before collecting data. Clear activity thresholds make class assignment reproducible.',
+      caution: 'These thresholds are illustrative, not universal definitions of activity.',
+      help: `
+        <h3>What is IC50?</h3>
+        <p>The half-maximal inhibitory concentration (IC50) is the concentration of an inhibitor required to reduce the measured activity by 50% under specified experimental conditions. A lower IC50 generally indicates greater inhibitory potency in comparable assays. IC50 depends on substrate concentration, incubation time and assay protocol; it is not necessarily equal to Ki or Kd.</p>
+        <p>For example, 0.1 µM indicates greater potency than 10 µM in the same assay. Classification converts these measurements into categories, whereas regression predicts a continuous activity value. The thresholds in this example are illustrative.</p>
+        <h3>Prepare the Python environment</h3>
+        <p>A dedicated environment helps avoid dependency conflicts and makes the analysis reproducible. For example, using conda:</p>
+        <pre>conda create -n chemml -c conda-forge python=3.11 rdkit pandas scikit-learn numpy matplotlib jupyterlab
+        conda activate chemml
+        jupyter lab</pre>
+        <h3>Python libraries</h3>
+        <p><b>RDKit:</b> parses molecular structures, standardizes molecules and calculates descriptors and fingerprints.</p>
+        <p><b>pandas:</b> imports, combines, filters and summarizes tabular datasets.</p>
+        <p><b>scikit-learn (imported as sklearn):</b> provides preprocessing, model training, validation and evaluation tools.</p>
+        <p><b>NumPy:</b> numerical arrays and mathematical operations. <b>Matplotlib:</b> plots and exploratory visualization. <b>JupyterLab:</b> interactive notebooks combining code, results and explanations.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://www.rdkit.org/" target="_blank" rel="noopener noreferrer">RDKit</a></li>
+        <li><a href="https://pandas.pydata.org/" target="_blank" rel="noopener noreferrer">pandas</a></li>
+        <li><a href="https://scikit-learn.org/" target="_blank" rel="noopener noreferrer">scikit-learn</a></li>
+        <li><a href="https://numpy.org/" target="_blank" rel="noopener noreferrer">NumPy</a></li>
+        <li><a href="https://matplotlib.org/" target="_blank" rel="noopener noreferrer">Matplotlib</a></li>
+        <li><a href="https://jupyterlab.readthedocs.io/en/stable/" target="_blank" rel="noopener noreferrer">JupyterLab</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Collect bioactivity data', short: 'Collect', counts: [680, null, null, null, 0, 0],
+      code: `import pandas as pd
+from rdkit import Chem
+from rdkit.Chem import Descriptors
+
+chembl = pd.read_csv("chembl.csv")
+pubchem = pd.read_csv("pubchem.csv")
+literature = pd.read_csv("literature.csv")
+df = pd.concat([chembl, pubchem, literature],
+               ignore_index=True)`,
+      result: `
+<div class="flow">
+        <div class="tile">ChEMBL<br><b>480</b>
+        </div>
+        <div class="tile">PubChem<br><b>140</b>
+        </div>
+        <div class="tile">Literature<br><b>60</b>
+        </div><span class="arrow">→</span>
+        <div class="tile"><b>680 records</b>
+        </div>
+        </div>
+        <table>
+        <tr><th>ID</th><th>IC50</th><th>Unit</th><th>Source</th>
+        </tr>
+        <tr><td>A01</td><td>250</td><td>nM</td><td>ChEMBL</td>
+        </tr>
+        <tr><td>B01</td><td>0.015</td><td>mM</td><td>PubChem</td>
+        </tr>
+        <tr><td>A02</td><td>0.20</td><td>µM</td><td>Literature</td>
+        </tr>
+        </table>
+        <p class="note">Preserve source, assay ID, reference and original SMILES.</p>
+      `,
+      what: "ChEMBL, PubChem BioAssay and BindingDB are databases containing experimental compound activity data. Scientific publications can provide additional measurements. Records for the same target are combined in a pandas DataFrame, retaining structures, assay identifiers and references. IC50 values may be expressed in different units, such as nM, µM or mM, and the same compound may occur in several sources.",
+      why: 'Combining sources increases coverage and chemical diversity. A pandas DataFrame provides a common tabular representation.',
+      caution: 'Keep provenance and assay metadata; records are not necessarily unique compounds.',
+      help: `
+        <h3>Public bioactivity databases</h3>
+        <p><b>ChEMBL:</b> curated chemical structures, targets, assays and bioactivity measurements, largely extracted from scientific publications and other deposited datasets.</p>
+        <p><b>PubChem:</b> a broad chemical information resource. PubChem BioAssay includes deposited experimental screening results, activity outcomes and, where available, quantitative measurements.</p>
+        <p><b>BindingDB:</b> focuses on experimentally measured interactions between small molecules and biological targets, including Ki, Kd and IC50 values.</p>
+        <h3>Manual and automated searches</h3>
+        <p>Search the web interfaces by target name, organism or identifier and download relevant tables. For reproducible automated searches, ChEMBL offers REST web services, PubChem offers PUG REST and BindingDB provides web services and downloads. Record the query, database release and retrieval date.</p>
+        <h3>Coverage and overlap</h3>
+        <p>These resources have different coverage and may import or share records from one another or from the same publications. They are neither identical nor mutually exclusive. The same experimental measurement may appear in multiple databases. Newly published results may take time to appear, and some results are never curated. Complement database searches with literature searches (e.g. PubMed), including supplementary tables. Preserve DOI, assay identifiers and original measurement details to recognize duplicated evidence.</p>
+        <h3>Python methods</h3>
+        <p><code>pd.read_csv()</code> imports a downloaded table into a DataFrame.</p>
+        <p><code>df.rename(columns=...)</code> harmonizes column names before merging.</p>
+        <p><code>pd.concat([...], ignore_index=True)</code> combines rows from multiple sources and creates a fresh index. It does not remove duplicates.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://www.ebi.ac.uk/chembl/" target="_blank" rel="noopener noreferrer">ChEMBL</a></li>
+        <li><a href="https://www.ebi.ac.uk/chembl/api/data/docs" target="_blank" rel="noopener noreferrer">ChEMBL API</a></li>
+        <li><a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">PubChem</a></li>
+        <li><a href="https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest" target="_blank" rel="noopener noreferrer">PubChem PUG REST</a></li>
+        <li><a href="https://www.bindingdb.org/" target="_blank" rel="noopener noreferrer">BindingDB</a></li>
+        <li><a href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">PubMed</a></li>
+        <li><a href="https://pandas.pydata.org/docs/reference/api/pandas.concat.html" target="_blank" rel="noopener noreferrer">pandas concat</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Harmonize bioactivity data', short: 'Harmonize', counts: [650, null, null, null, 0, 0],
+      code: `# Retain comparable, exact IC50 measurements
+valid = (df["Type"] == "IC50") & (df["Relation"] == "=")
+df = df.loc[valid].copy()
+factors = {"nM": 0.001, "µM": 1, "mM": 1000}
+df["IC50_uM"] = df["Value"] * df["Unit"].map(factors)
+df = df.dropna(subset=["IC50_uM"])`,
+      result: `
+<table>
+        <tr><th>Original</th><th>Standardized</th><th>Action</th>
+        </tr>
+        <tr><td>250 nM</td><td>0.25 µM</td><td>Keep</td>
+        </tr>
+        <tr><td>0.015 mM</td><td>15 µM</td><td>Keep</td>
+        </tr>
+        <tr><td>Ki = 2 µM</td><td>—</td><td>Exclude</td>
+        </tr>
+        <tr><td>IC50 &gt; 10 µM</td><td>—</td><td>Review separately</td>
+        </tr>
+        </table>
+        <p class="warn">30 incompatible or unresolved records excluded: 680 → 650.</p>
+      `,
+      what: "Bioactivity records need a common endpoint and unit before comparison. IC50 values are converted to µM; Ki and Kd measurements are not pooled with IC50. Assay conditions and measurement qualifiers such as > and < must also be checked. The example retains comparable exact measurements and excludes unresolved records.",
+      why: 'Convert units and retain comparable measurements before aggregation. IC50, Ki and Kd are not interchangeable.',
+      caution: 'Do not treat censored measurements as exact values. This simplified example excludes them; reliable bounds can sometimes support class assignment.',
+      help: `
+        <h3>Units and comparable endpoints</h3>
+        <p>Convert all concentrations to a common unit: 1 µM = 1,000 nM = 0.001 mM. Do not pool IC50, Ki and Kd as if they were equivalent. Check assay conditions, target constructs and measurement qualifiers.</p>
+        <h3>pIC50: a logarithmic potency scale</h3>
+        <p>pIC50 = −log10(IC50 in mol/L). If IC50 is expressed in µM, pIC50 = 6 − log10(IC50 in µM). Higher pIC50 indicates greater potency. Each unit represents a tenfold difference in IC50; the logarithmic scale makes orders of magnitude easier to compare.</p>
+        <table><tr><th>IC50</th><th>pIC50</th></tr><tr><td>10 nM</td><td>8</td></tr><tr><td>1 µM</td><td>6</td></tr><tr><td>10 µM</td><td>5</td></tr></table>
+        <h3>Python methods</h3>
+        <p><code>df.loc[mask]</code> selects records matching a condition.</p><p><code>Series.map()</code> maps units to conversion factors.</p><p><code>np.log10()</code> calculates the logarithm; check that concentrations are positive and finite first.</p>
+        <h3>Censored measurements</h3><p>IC50 &gt; 10 µM is a bound, not an exact measurement. It may support an inactive label but should not be aggregated as an exact value.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://numpy.org/doc/stable/reference/generated/numpy.log10.html" target="_blank" rel="noopener noreferrer">NumPy log10</a></li>
+        <li><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.map.html" target="_blank" rel="noopener noreferrer">pandas map</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Standardize molecular structures', short: 'Structures', counts: [640, 540, null, null, 0, 0],
+      code: `from rdkit.Chem.MolStandardize import rdMolStandardize
+
+def standardize(smiles):
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return None
+    mol = rdMolStandardize.Cleanup(mol)
+    return rdMolStandardize.FragmentParent(mol)
+
+df["Mol"] = df["SMILES"].apply(standardize)
+df = df.dropna(subset=["Mol"]).copy()
+df["Canonical_SMILES"] = df["Mol"].apply(Chem.MolToSmiles)
+df["InChIKey"] = df["Mol"].apply(Chem.MolToInchiKey)`,
+      result: `
+<div class="flow">
+        <div class="tile">CC(=O)[O-].[Na+]<br>Original salt</div><span class="arrow">→</span>
+        <div class="tile">CC(=O)[O-]<br>Parent fragment</div>
+        </div>
+        <table>
+        <tr><th>Input</th><th>Canonical SMILES</th>
+        </tr>
+        <tr><td>OCC</td><td>CCO</td>
+        </tr>
+        <tr><td>CCO</td><td>CCO</td>
+        </tr>
+        <tr><td>Invalid SMILES</td><td>Excluded</td>
+        </tr>
+        </table>
+        <p class="note">10 invalid records removed; 640 records represent 540 unique standardized compounds.</p>
+      `,
+      what: "A molecule can have several valid SMILES representations or occur as a salt. RDKit converts SMILES into molecular objects, applies a defined standardization policy and generates canonical SMILES and InChIKeys. Invalid structures are excluded; the original representation should be preserved for traceability.",
+      why: 'Different strings and salt forms may represent the same parent compound. Standardization enables consistent molecular identification.',
+      caution: 'Define policies for salts, charge, tautomers and stereochemistry. Canonical SMILES alone does not resolve all chemical equivalences.',
+      help: `
+        <h3>SMILES and InChIKey</h3>
+        <p>SMILES (Simplified Molecular Input Line Entry System) encodes atoms, bonds, branches, rings and optionally stereochemistry as text. Multiple valid SMILES can represent the same molecule, for example OCC and CCO for ethanol. Canonical SMILES chooses a reproducible representation within a given toolkit and settings.</p>
+        <p>InChI (International Chemical Identifier) encodes structural information in standardized layers. InChIKey is a compact 27-character hashed representation of an InChI, useful for database searches and matching. It is not reversible to a molecular structure. Standard InChI normalizes certain structural differences; identity policies must account for stereochemistry, salts, charges and tautomers.</p>
+        <h3>RDKit methods</h3>
+        <p><code>Chem.MolFromSmiles()</code> parses and sanitizes a SMILES string; invalid inputs may return None.</p>
+        <p><code>rdMolStandardize.Cleanup()</code> normalizes common structural representations.</p>
+        <p><code>rdMolStandardize.FragmentParent()</code> selects a parent fragment, useful for removing counterions.</p>
+        <p><code>Chem.MolToSmiles()</code> generates canonical SMILES by default; <code>Chem.MolToInchiKey()</code> generates an InChIKey.</p>
+        <h3>Identity policy</h3><p>Decide whether to normalize charges and tautomers and whether stereoisomers must remain distinct. Preserve original structures and document the toolkit version.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://www.rdkit.org/docs/" target="_blank" rel="noopener noreferrer">RDKit documentation</a></li>
+        <li><a href="https://www.inchi-trust.org/" target="_blank" rel="noopener noreferrer">InChI Trust</a></li>
+        <li><a href="https://www.daylight.com/dayhtml/doc/theory/theory.smiles.html" target="_blank" rel="noopener noreferrer">SMILES reference</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Identify duplicates and aggregate bioactivity', short: 'Duplicates', counts: [530, 530, null, null, 0, 0],
+      code: `# Remove exact duplicate measurement records
+clean = df.drop_duplicates(subset=["InChIKey", "Source", "Assay_ID", "Measurement_ID"])
+# Exclude unresolved conflicting compounds after review
+clean = clean[~clean["InChIKey"].isin(conflicting_keys)]
+df = clean.groupby("InChIKey", as_index=False).agg(
+    Canonical_SMILES=("Canonical_SMILES", "first"),
+    IC50_uM=("IC50_uM", "median"),
+    Source=("Source", lambda s: "; ".join(sorted(set(s))))
+)`,
+      result: `
+<table>
+        <tr><th>Compound</th><th>IC50 measurements (µM)</th><th>Decision</th>
+        </tr>
+        <tr><td>A</td><td>0.20, 0.25, 0.30</td><td class="active">Median = 0.25</td>
+        </tr>
+        <tr><td>B</td><td>0.10, 0.20, 85.00</td><td class="inactive">Review / exclude</td>
+        </tr>
+        </table>
+        <div class="flow">
+        <div class="tile">640 records<br>540 unique</div><span class="arrow">→</span>
+        <div class="tile">530 curated compounds</div>
+        </div>
+        <p class="warn">10 unique compounds excluded after unresolved conflict review. Preserve raw measurements in a separate audit table.</p>
+      `,
+      what: "Repeated compounds can be identified using the canonical SMILES or InChIKeys generated in step 4, provided the same standardization policy is applied. Identical measurement records are removed, while independent comparable IC50 measurements for a compound are aggregated using the median. Strongly conflicting measurements require review before aggregation.",
+      why: 'Aggregate comparable replicate measurements to obtain one activity estimate per compound. The median is robust to isolated extreme measurements.',
+      caution: 'Investigate conflicting activities rather than hiding them with a median. Duplicate compounds can also cause leakage across splits.',
+      help: `
+        <h3>Two kinds of duplicates</h3>
+        <p>An identical database record should not count twice. Independent measurements of the same standardized compound can be valuable replicates. Group only comparable assays and retain provenance.</p>
+        <h3>Python methods</h3>
+        <p>DataFrame.drop_duplicates(subset=...) removes repeated measurement records. groupby(&quot;InChIKey&quot;).agg(...) summarizes independent measurements; median is less sensitive to extreme values than mean. Canonical SMILES can also serve as the grouping key.</p>
+        <h3>Conflicting activity</h3>
+        <p>Inspect large differences, assay conditions, stereochemistry and source errors. A median can hide contradictory measurements. Document exclusion criteria and preserve original measurements.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html" target="_blank" rel="noopener noreferrer">pandas groupby</a></p>
+      `
+    },
+    {
+      title: 'Assign activity labels', short: 'Labels', counts: [500, 500, 100, 400, 0, 0],
+      code: `df.loc[df["IC50_uM"] <= 1, "Activity"] = 1
+df.loc[df["IC50_uM"] >= 10, "Activity"] = 0
+df = df.dropna(subset=["Activity"]).copy()
+df["Activity"] = df["Activity"].astype(int)
+df["Label_source"] = "Experimental"`,
+      result: `
+<div class="flow">
+        <div class="tile active">100<br>Active</div>
+        <div class="tile" style="background:var(--yellow)">30<br>Intermediate</div>
+        <div class="tile inactive">400<br>Inactive</div>
+        </div>
+        <div class="flow">
+        <div class="tile">530 compounds</div><span class="arrow">→</span>
+        <div class="tile">500 labeled compounds</div>
+        </div>
+        <p class="note">Active : inactive = 1 : 4</p>
+      `,
+      what: "Activity labels are assigned from the curated median IC50 using the predefined thresholds. Active compounds receive label 1 and inactive compounds label 0. Thirty compounds with intermediate activity are excluded in this example. The experimental values remain available as metadata.",
+      why: 'Convert curated bioactivity measurements into the binary target variable used for supervised classification.',
+      caution: 'Threshold choices affect dataset size, class balance and the meaning of predictions.',
+      help: `
+        <h3>Class definition</h3>
+        <p>A binary label is derived from the chosen activity thresholds, not a universal property of a compound. Intermediate compounds are excluded here.</p>
+        <h3>Python methods</h3>
+        <p>Use df.loc with boolean conditions to assign labels, then dropna on the label column.</p>
+        <p>Use value_counts() to inspect class frequencies.</p>
+        <h3>Alternative endpoints</h3>
+        <p>As introduced in step 3, pIC50 can be used as a continuous target for regression, preserving quantitative information. Reliable qualitative inactive outcomes can also be used under defined assay criteria.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://pandas.pydata.org/docs/reference/api/pandas.Series.value_counts.html" target="_blank" rel="noopener noreferrer">pandas value_counts</a></p>
+      `
+    },
+    {
+      title: 'Expand the negative class with decoys (optional)', short: 'Decoys', counts: [5100, 5100, 100, 400, 4600, 0],
+      code: `# Illustrative DecoyFinder workflow (external tool)
+# Select property-matched, structurally dissimilar candidates.
+# Import 4,600 unique, screened decoys.
+decoys = pd.read_csv("selected_decoys.csv")
+decoys["Activity"] = 0
+decoys["Label_source"] = "Decoy"
+df = pd.concat([df, decoys], ignore_index=True)`,
+      result: `
+<div class="flow">
+        <div class="tile">Chemical library</div><span class="arrow">→</span>
+        <div class="tile">DecoyFinder<br>Property matching<br>Structural dissimilarity</div><span class="arrow">→</span>
+        <div class="tile">4,600 decoys</div>
+        </div>
+        <table>
+        <tr><th>Class</th><th>Before</th><th>After</th>
+        </tr>
+        <tr><td class="active">Active</td><td>100</td><td>100</td>
+        </tr>
+        <tr><td class="inactive">Experimental inactive</td><td>400</td><td>400</td>
+        </tr>
+        <tr><td class="decoy">Assumed inactive</td><td>0</td><td>4,600</td>
+        </tr>
+        </table>
+        <p class="warn">Illustrative active : negative ratio = 1 : 50. Decoys are not experimentally confirmed inactives.</p>
+      `,
+      what: "A decoy is a compound assumed to be inactive against the target, but not necessarily tested experimentally. DecoyFinder selects candidates with physicochemical properties similar to actives but limited structural similarity. In this optional example, 4,600 decoys supplement 400 experimental inactives to obtain 50 negatives per active. Their origin is recorded separately.",
+      why: 'Decoys can provide a larger negative class for virtual screening experiments when experimental inactives are scarce.',
+      caution: 'This optional step is included in the demonstration, not a universal recommendation. Decoy selection can create artificial classification shortcuts.',
+      help: `
+        <h3>How are decoys selected?</h3>
+        <p>Starting with known actives and a large candidate library, calculate physicochemical descriptors and molecular fingerprints. Select candidates with comparable molecular weight, LogP, hydrogen-bond donors and acceptors, and rotatable bonds. Then filter candidates with high structural similarity to known actives, often using Tanimoto similarity between fingerprints. Remove duplicates and known actives; record the source and settings. These criteria do not prove inactivity.</p>
+        <h3>Available tools</h3>
+        <p><b>DecoyFinder:</b> selects candidates using five physicochemical descriptors and MACCS fingerprint Tanimoto similarity. It was designed to construct target-specific decoy sets.</p>
+        <p><b>DUD-E (Directory of Useful Decoys, Enhanced):</b> provides benchmark sets of ligands and property-matched, structurally dissimilar decoys for established targets, primarily for docking evaluation.</p>
+        <p><b>LUDe (LIDeB’s Useful Decoys):</b> selects property-matched candidates and applies structural dissimilarity filters, including fingerprint similarity and optional scaffold and maximum common substructure criteria. Available as a web application and Python code.</p>
+        <h3>Bias and evaluation</h3>
+        <p>Decoys can introduce artificial differences between classes, particularly in ligand-based ML. A high score on a decoy benchmark does not guarantee prospective performance. Prefer experimentally characterized test compounds. For an independent evaluation, split known compounds before selecting training decoys based on actives. The 1:50 ratio and counts here illustrate dataset construction, not a validated benchmark.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://doi.org/10.1093/bioinformatics/bts249" target="_blank" rel="noopener noreferrer">DecoyFinder publication</a></li>
+        <li><a href="https://dude.docking.org/" target="_blank" rel="noopener noreferrer">DUD-E</a></li>
+        <li><a href="https://lideb.biol.unlp.edu.ar/?page_id=1076" target="_blank" rel="noopener noreferrer">LUDe web application</a></li>
+        <li><a href="https://github.com/LIDeB/LUDe.v1.0" target="_blank" rel="noopener noreferrer">LUDe source code</a></li>
+        <li><a href="https://doi.org/10.1016/j.ailsci.2025.100129" target="_blank" rel="noopener noreferrer">LUDe publication</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Generate molecular features', short: 'Features', counts: [5100, 5100, 100, 400, 4600, 10],
+      code: `from rdkit.Chem import Descriptors
+names = ["MolWt", "MolLogP", "TPSA", "NumHDonors",
+         "NumHAcceptors", "NumRotatableBonds",
+         "RingCount", "NumAromaticRings",
+         "FractionCSP3", "HeavyAtomCount"]
+df["Mol"] = df["Canonical_SMILES"].apply(Chem.MolFromSmiles)
+for name in names:
+    df[name] = df["Mol"].apply(getattr(Descriptors, name))`,
+      result: `
+<div class="flow">
+        <div class="tile">Molecular structure<br>CC(=O)Oc1ccccc1C(=O)O</div><span class="arrow">→</span>
+        <div class="tile">RDKit<br>10 numerical descriptors</div>
+        </div>
+        <div class="flow">
+          <div class="tile retained">Descriptors<br>324.4, 2.8, …</div>
+          <div class="tile">Fingerprints<br>0 1 0 1 1 0 …</div>
+          <div class="tile">Combined<br>Descriptors + bits</div>
+        </div>
+        <table>
+        <tr><th>MolWt</th><th>MolLogP</th><th>TPSA</th><th>HBD</th><th>…</th>
+        </tr>
+        <tr><td>324.4</td><td>2.8</td><td>65.2</td><td>0</td><td>…</td>
+        </tr>
+        <tr><td>285.3</td><td>1.9</td><td>82.4</td><td>0</td><td>…</td>
+        </tr>
+        </table>
+        <p class="note">5,100 × 10 descriptor matrix (illustrative values, not calculated from the displayed structure).</p>
+      `,
+      what: "Molecular structures can be represented by numerical descriptors, molecular fingerprints, or a combination of both. Descriptors quantify chemical properties; fingerprints encode structural patterns as bits or counts. In this example, ten RDKit descriptors are calculated per molecule, covering size, lipophilicity, polarity, hydrogen bonding, flexibility and ring structure.",
+      why: 'Both descriptors and fingerprints convert molecular structures into numerical features. The choice of representation can influence predictive performance and should be evaluated during model development.',
+      caution: 'Use consistent descriptor definitions, software versions and molecular standardization for training and future predictions.',
+      help: `
+        <h3>Three molecular representations</h3>
+        <p><b>Descriptors:</b> continuous or discrete numerical properties such as molecular weight, LogP and ring count. They are often interpretable but may not distinguish molecules with similar global properties.</p>
+        <p><b>Fingerprints:</b> vectors encoding molecular substructures or environments. Morgan fingerprints encode circular atom environments; MACCS keys encode predefined structural patterns. Binary fingerprints indicate presence or absence, while count fingerprints encode occurrences.</p>
+        <p><b>Combined features:</b> concatenate descriptor and fingerprint columns. This may capture complementary information, but increases dimensionality and can change the relative weight of each representation. Compare alternatives using cross-validation. Binary bits generally do not need the same scaling as continuous descriptors.</p>
+        <h3>Fingerprint calculation in RDKit</h3>
+        <p><code>rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)</code> creates a circular fingerprint generator.</p>
+        <p><code>generator.GetFingerprintAsNumPy(mol)</code> returns a binary NumPy vector. <code>generator.GetCountFingerprintAsNumPy(mol)</code> returns counts. Keep radius, size and other settings consistent for future molecules.</p>
+        <h3>Descriptor families</h3>
+        <p>The ten descriptors shown are only an example. Molecular weight and heavy atom count describe size; MolLogP estimates lipophilicity; TPSA describes polar surface area; hydrogen-bond donors and acceptors describe interaction potential; rotatable bonds describe flexibility; ring counts and FractionCSP3 describe structural composition.</p>
+        <h3>Available software</h3>
+        <p><b>RDKit:</b> provides a wide range of molecular descriptors and fingerprints. <b>Mordred:</b> provides more than 1,800 descriptors when both 2D and 3D descriptors are included. Some 3D descriptors require molecular conformations. More descriptors do not necessarily produce a better model.</p>
+        <h3>Python methods</h3>
+        <p><code>Chem.MolFromSmiles()</code> creates a molecule object.</p>
+        <p><code>Descriptors.MolWt(mol)</code> calculates molecular weight; <code>Descriptors.MolLogP(mol)</code> estimates LogP.</p>
+        <p><code>Series.apply()</code> applies a calculation to every molecule. <code>getattr(Descriptors, name)</code> retrieves a descriptor function by name.</p>
+        <p><code>Descriptors.CalcMolDescriptors(mol)</code> calculates the available RDKit descriptors in one call. Handle errors and non-finite results explicitly.</p>
+        <h3>Reproducibility</h3><p>Use identical descriptor definitions, software versions and structure preparation for training and prospective screening.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+        <li><a href="https://www.rdkit.org/docs/source/rdkit.Chem.Descriptors.html" target="_blank" rel="noopener noreferrer">RDKit descriptor calculation (API)</a></li>
+        <li><a href="https://www.rdkit.org/docs/source/rdkit.Chem.rdFingerprintGenerator.html" target="_blank" rel="noopener noreferrer">RDKit fingerprint generators</a></li>
+        <li><a href="https://github.com/mordred-descriptor/mordred" target="_blank" rel="noopener noreferrer">Mordred</a></li>
+        </ul>
+      `
+    },
+    {
+      title: 'Detect and investigate outliers', short: 'Outliers', counts: [5095, 5095, 100, 400, 4595, 10],
+      code: `# Illustrative exploratory IQR rule
+q1, q3 = df["MolWt"].quantile([0.25, 0.75])
+iqr = q3 - q1
+flag = (df["MolWt"] < q1 - 1.5*iqr) | (df["MolWt"] > q3 + 1.5*iqr)
+# Remove only documented errors after review
+df = df.loc[~df["InChIKey"].isin(error_keys)].copy()`,
+      result: `
+<h3>Boxplot · molecular weight</h3>
+        <svg viewBox="0 0 500 135" width="100%" height="88" role="img" aria-label="Illustrative boxplot with flagged high molecular weights"><line x1="35" y1="105" x2="475" y2="105" stroke="#657487"/><line x1="65" y1="55" x2="340" y2="55" stroke="#183653" stroke-width="2"/><rect x="135" y="35" width="125" height="40" fill="#d5e8fa" stroke="#183653"/><line x1="190" y1="35" x2="190" y2="75" stroke="#183653" stroke-width="3"/><circle cx="390" cy="55" r="6" fill="#e6a323"/><circle cx="450" cy="55" r="6" fill="#b43e48"/><text x="35" y="125" font-size="12">Low</text><text x="425" y="125" font-size="12">High MW</text>
+        </svg>
+        <p class="warn">Flagged ≠ erroneous. Five decoy records with confirmed data errors removed; valid extremes retained.</p>
+      `,
+      what: "Unusually high or low values should be investigated for every numerical descriptor. Histograms, boxplots and statistical rules can flag suspicious observations. Molecular weight is the example shown here. Five decoy records with independently confirmed errors are removed; chemically valid extreme values are retained.",
+      why: 'Unusual descriptor values may reveal calculation errors, invalid records or compounds outside the intended chemical domain.',
+      caution: 'Do not automatically delete statistical outliers. Any learned filtering rule used for modeling must be fitted on training data only.',
+      help: `
+        <h3>Exploratory methods</h3>
+        <p>Inspect every numerical descriptor using histograms, boxplots and summary statistics. A boxplot shows quartiles and median; the common IQR rule flags values outside Q1 − 1.5×IQR and Q3 + 1.5×IQR.</p>
+        <h3>Python methods</h3>
+        <p>pandas.Series.quantile() calculates quartiles. DataFrame.boxplot() or matplotlib.pyplot.boxplot() displays distributions. Apply checks to each descriptor, not just molecular weight.</p>
+        <h3>Interpretation</h3>
+        <p>A flag is not proof of an error. Verify chemical structures and calculation failures. Remove confirmed errors using documented criteria; learned model-domain thresholds must be fitted on training data only.</p>
+                <h3>Reading a boxplot</h3>
+        <p>Q1 and Q3 delimit the middle 50% of observations. The line inside the box is the median. IQR = Q3 − Q1. Whiskers usually extend to the most extreme observations within 1.5 IQR of the box; points beyond them are candidates for review, not necessarily errors.</p>
+        <h3>Other detection methods</h3>
+        <p><code>df[names].describe()</code> summarizes ranges and quartiles. <code>df[names].hist()</code> reveals skewness and multiple modes. A z-score measures distance from the mean in standard deviations, but is sensitive to extreme values and skewed distributions.</p>
+        <p>Multivariate methods such as Isolation Forest can flag unusual combinations of otherwise ordinary descriptor values. Their settings and learned thresholds must be validated rather than treated as chemical truth.</p>
+        <h3>Chemical review</h3>
+        <p>Check units, salts, structure parsing and descriptor definitions. For example, an unusually large molecular weight could indicate a mixture or a genuine large inhibitor. Compare actives and negatives separately to avoid systematically removing a minority class. Record reasons for exclusions.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.boxplot.html" target="_blank" rel="noopener noreferrer">Matplotlib boxplot</a></p>
+      `
+    },
+    {
+      title: 'Detect missing values', short: 'Missing values', counts: [5095, 5095, 100, 400, 4595, 10],
+      code: `# Treat non-finite descriptor values as missing
+import numpy as np
+df[names] = df[names].replace([np.inf, -np.inf], np.nan)
+missing = df[names].isna().sum()
+print(missing[missing > 0])`,
+      result: `
+<table>
+        <tr><th>Compound</th><th>MolWt</th><th>MolLogP</th><th>TPSA</th>
+        </tr>
+        <tr><td>CMP001</td><td>324.4</td><td>2.8</td><td>65.2</td>
+        </tr>
+        <tr><td>CMP002</td><td>285.3</td><td style="background:var(--orange)">NaN</td><td>82.4</td>
+        </tr>
+        <tr><td>CMP003</td><td>512.6</td><td>4.5</td><td style="background:var(--orange)">NaN</td>
+        </tr>
+        </table>
+        <p class="warn">Illustrative missing values: MolLogP = 3; TPSA = 2. Investigate calculation failures first.</p>
+        <p class="note">Missing values remain flagged until step 13.</p>
+      `,
+      what: "Many machine learning methods cannot accept missing numerical values. Missing entries must be detected and their causes investigated. In the preview, one compound lacks LogP and another lacks TPSA. Recalculation is preferable when possible; otherwise imputation (replacement with an estimated value), or justified removal of rows or columns, may be appropriate. Imputation parameters are learned only after splitting the dataset.",
+      why: 'Missing or non-finite features can prevent model training. Detect them and investigate their origin before deciding how to handle them.',
+      caution: 'Do not estimate imputation values using the entire dataset. Fit the imputer on training data only.',
+      help: `
+        <h3>Missing data</h3>
+        <p>NaN represents an absent numerical value. Infinite values may also need investigation. Missingness can reflect invalid structures, calculation failures or unavailable measurements.</p>
+        <h3>Python methods</h3>
+        <p>DataFrame.isna().sum() counts missing entries; replace() can convert infinities to NaN.</p>
+        <p>Recalculate first. sklearn.impute.SimpleImputer(strategy=&quot;median&quot;) replaces remaining missing values using training medians.</p>
+        <h3>Avoid leakage</h3>
+        <p>Fit the imputer on training data and transform validation/test data with the same medians. Missing activity labels are not imputed in this supervised example. Consider dropping heavily incomplete descriptors or records when justified.</p>
+                <h3>Choosing a missing-value strategy</h3>
+        <p>First recalculate descriptors from standardized structures and inspect failures. A missing value is not zero. If a descriptor fails for many molecules, consider removing that descriptor; if a record cannot be repaired, consider excluding it with a documented reason.</p>
+        <p>Mean imputation is simple but sensitive to extreme values. Median imputation is more robust to skewness. KNNImputer estimates values from neighboring samples; IterativeImputer models each incomplete feature using other features. More complex methods are not automatically better.</p>
+        <h3>Worked example</h3>
+        <p>Training LogP values 1, 2, 3, 4 and NaN have median 2.5. Replace the missing value with 2.5. A missing test LogP is also replaced with 2.5, not a median recalculated from test data.</p>
+        <h3>Python methods</h3>
+        <p><code>df.isna().mean()</code> gives missing fractions by column.</p>
+        <p><code>SimpleImputer(strategy="median")</code> learns replacement values with <code>fit()</code> and fills missing entries with <code>transform()</code>. Some estimators handle NaN directly; consult their documentation.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://scikit-learn.org/stable/modules/impute.html" target="_blank" rel="noopener noreferrer">scikit-learn imputation</a></p>
+      `
+    },
+    {
+      title: 'Explore feature quality', short: 'Feature quality', counts: [5095, 5095, 100, 400, 4595, 9],
+      code: `# Inspect the curated descriptor columns
+variance = df[names].var(ddof=0)
+correlation = df[names].corr()
+# Remove the known constant descriptor in this example
+names = [name for name in names if name != "NumHDonors"]
+df = df.drop(columns=["NumHDonors"])`,
+      result: `
+<h3>Dataset preview · simulated</h3>
+        <table>
+          <tr><th>Compound</th><th>MolWt</th><th class="removed">NumHDonors</th><th>NumAromaticRings</th>
+        </tr>
+          <tr><td>CMP001</td><td>324.4</td><td class="removed">0</td><td>2</td>
+        </tr>
+          <tr><td>CMP002</td><td>285.3</td><td class="removed">0</td><td>2</td>
+        </tr>
+          <tr><td>CMP003</td><td>512.6</td><td class="removed">0</td><td>2</td>
+        </tr>
+          <tr><td>CMP004</td><td>198.2</td><td class="removed">0</td><td>2</td>
+        </tr>
+          <tr><td>CMP005</td><td>302.1</td><td class="removed">0</td><td>3</td>
+        </tr>
+          <tr><th>Decision</th><td class="retained">Keep</td><td class="removed">Variance = 0 · remove</td><td class="retained">Variance = 0.16 · keep</td>
+        </tr>
+        </table>
+        <div class="flow">
+        <div class="tile">10 raw descriptors</div><span class="arrow">→</span>
+        <div class="tile retained">9 selected features<br>after curation</div>
+        </div>
+        <table>
+        <tr><th>Correlation example</th><th>MolWt</th><th>HeavyAtomCount</th>
+        </tr>
+        <tr><th>MolWt</th><td>1.00</td><td style="background:#9ac8ef">0.96</td>
+        </tr>
+        <tr><th>HeavyAtomCount</th><td style="background:#9ac8ef">0.96</td><td>1.00</td>
+        </tr>
+        </table>
+      `,
+      what: "Numerical descriptors should be inspected for constant values, low variability and strong correlations. A constant descriptor cannot distinguish training compounds; a nearly constant descriptor may contribute little information but could still be predictive. Correlated descriptors may be redundant. In this example NumHDonors is constant across the curated dataset and is removed, leaving nine descriptors.",
+      why: 'Constant features provide no discrimination in training data. Highly correlated features may contain redundant information.',
+      caution: 'Low variance does not imply low predictive value, and variance depends on scale. Do not automatically remove correlated features.',
+      help: `
+        <h3>Variance and correlation</h3>
+        <p>A constant feature has variance zero. Low variance can indicate limited variability, but rare features may still be informative. Variance depends on units. Pearson correlation measures linear association; strongly correlated features may be redundant.</p>
+        <h3>Python methods</h3>
+        <p>df[names].var(ddof=0) calculates population variance; df[names].corr() calculates pairwise correlations. VarianceThreshold(threshold=0.0) removes constant features. For a strict independent evaluation, learn data-dependent feature selection from training data only. A higher threshold requires justification and attention to scale.</p>
+        <h3>Selection policy</h3>
+        <p>Fit selection after imputation within training folds. Do not automatically remove correlated or low-variance features. The displayed values are simulated training diagnostics; nine features are selected in the final example.</p>
+                <h3>Constant versus nearly constant</h3>
+        <p>A descriptor with values 0, 0, 0, 0, 0 has variance zero. Values 2, 2, 2, 2, 3 have population variance 0.16. A rare structural pattern may nevertheless be associated with activity. A universal numerical variance threshold is inappropriate for descriptors with different units.</p>
+        <h3>Correlation and redundancy</h3>
+        <p>Pearson correlation ranges from −1 to +1 and measures linear association. Spearman correlation measures monotonic association using ranks. A heatmap can reveal groups of related descriptors, for example molecular weight and heavy atom count. High correlation does not establish that either feature is useless.</p>
+        <p><code>df[names].corr(method="spearman")</code> computes rank correlations. <code>df[names].nunique()</code> counts distinct non-missing values. Inspect missingness separately before declaring a feature constant.</p>
+        <h3>Consistent feature selection</h3>
+        <p>The example removes one manifestly constant descriptor during curation. For strict independent evaluation, learn statistical selection rules on training data and reuse the same selected columns in validation, test and prospective screening. Compare any additional selection using cross-validation.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://scikit-learn.org/stable/modules/feature_selection.html" target="_blank" rel="noopener noreferrer">scikit-learn feature selection</a></p>
+      `
+    },
+    {
+      title: 'Generate the curated dataset', short: 'Curated dataset', counts: [5095, 5095, 100, 400, 4595, 9],
+      code: `# Keep metadata and labels separate from features
+X = df[names]
+y = df["Activity"]
+# Preserve provenance and original measurements separately
+df.drop(columns=["Mol"]).to_csv("curated_dataset.csv", index=False)`,
+      result: `
+
+        <table>
+          <tr><th colspan="3" style="background:var(--purple)">Metadata</th><th colspan="4" style="background:var(--green)">Features (X)</th><th style="background:var(--orange)">Target (y)</th>
+        </tr>
+          <tr><th>ID</th><th>IC50 µM</th><th>Label source</th><th>MolWt</th><th>LogP</th><th>TPSA</th><th>…</th><th>Activity</th>
+        </tr>
+          <tr><td>CMP001</td><td>0.25</td><td>Experimental</td><td>324.4</td><td>2.8</td><td>65.2</td><td>…</td><td class="active">1</td>
+        </tr>
+          <tr><td>CMP002</td><td>25</td><td>Experimental</td><td>285.3</td><td class="removed">NaN</td><td>82.4</td><td>…</td><td class="inactive">0</td>
+        </tr>
+          <tr><td>CMP003</td><td>0.8</td><td>Experimental</td><td>512.6</td><td>4.5</td><td class="removed">NaN</td><td>…</td><td class="active">1</td>
+        </tr>
+          <tr><td>DEC001</td><td>—</td><td>Decoy</td><td>312.4</td><td>3.1</td><td>54.8</td><td>…</td><td class="decoy">0</td>
+        </tr>
+        </table>
+        <div class="flow">
+        <div class="tile">X: 5,095 × 9</div>
+        <div class="tile">y: 5,095 labels</div>
+        </div>
+        <p class="note">5,095 unique compounds · 100 actives · 400 experimental inactives · 4,595 decoys</p>
+      `,
+      what: "The curated DataFrame separates molecular descriptors (X), activity labels (y) and metadata. Constant descriptors are not useful for distinguishing training compounds, and low-variance or strongly correlated descriptors deserve investigation. The exported dataset contains nine descriptors after removing the constant column. Missing values are retained until training-only imputation. IC50 and activity labels must not be included in X.",
+      why: 'A curated dataset preserves chemical identity, experimental evidence and the target variable while explicitly defining the model inputs.',
+      caution: 'Never include the activity label or the IC50 used to derive it among the predictors in this task.',
+      help: `
+        <h3>Dataset structure</h3>
+        <p>Keep identifiers, SMILES, experimental measurements and provenance as metadata. X contains molecular descriptors; y contains the activity label. Including IC50 in X would reveal the answer used to define y.</p>
+        <h3>Python methods</h3>
+        <p>Select columns explicitly with df[names] and df[&quot;Activity&quot;].</p>
+        <p>Use to_csv(index=False) to export raw curated data. Retain the original measurements and assay metadata separately.</p>
+        <h3>Quality report</h3>
+        <p>Check unique identifiers, class counts, missing values and descriptor definitions. The known constant descriptor has been removed in this teaching example. Retain the original data separately; further statistical feature selection should be fitted on training data.</p>
+                <h3>What belongs in the exported dataset?</h3>
+        <p>Keep one row per curated chemical identity, nine descriptor columns, activity labels and provenance. Preserve experimental IC50 and assay references for auditing, but exclude them from predictors. A decoy label records assumed inactivity rather than an experimental measurement.</p>
+        <h3>Quality checks before modeling</h3>
+        <p><code>df.shape</code> reports dimensions; <code>df.dtypes</code> checks column types; <code>df["InChIKey"].is_unique</code> checks identity uniqueness; <code>df["Activity"].value_counts()</code> summarizes class imbalance.</p>
+        <p>Check that feature columns are numerical, labels are defined, missing values are documented and the feature order is recorded. Keep a versioned copy of raw data and curation decisions. Do not silently overwrite experimental values with estimates.</p>
+        <h3>Reusing the dataset</h3>
+        <p><code>pd.read_csv()</code> reloads the table. Use the same feature definitions and order when predicting new compounds. The curated file is a starting point for splitting and preprocessing, not a trained model.</p>
+        <h3>Interesting links</h3>
+        <p><a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_csv.html" target="_blank" rel="noopener noreferrer">pandas CSV export</a></p>
+      `
+    },
+    {
+      title: 'Prepare features for machine learning', short: 'Preprocess', counts: [5095, 5095, 100, 400, 4595, 9],
+      code: `from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler
+
+# X_train and X_test come from a suitable split.
+preprocessing = Pipeline([
+    ("imputation", SimpleImputer(strategy="median")),
+    ("scaling", StandardScaler())
+])
+X_train_ready = preprocessing.fit_transform(X_train)
+X_test_ready = preprocessing.transform(X_test)`,
+      result: `
+        <div class="flow">
+          <div class="tile">Curated dataset</div><span class="arrow">→</span>
+          <div class="tile retained">Training: learn parameters</div>
+          <div class="tile" style="background:var(--orange)">Test: reuse parameters</div>
+        </div>
+        <table>
+          <tr><th rowspan="2">Compound</th><th colspan="2">Before scaling</th><th colspan="2">After standardization</th></tr>
+          <tr><th>MolWt</th><th>LogP</th><th>MolWt</th><th>LogP</th></tr>
+          <tr><td>A</td><td>200</td><td>1</td><td>−1.22</td><td>−1.22</td></tr>
+          <tr><td>B</td><td>300</td><td>3</td><td>0.00</td><td>0.00</td></tr>
+          <tr><td>C</td><td>400</td><td>5</td><td>1.22</td><td>1.22</td></tr>
+        </table>
+        <svg viewBox="0 0 500 76" width="100%" role="img" aria-label="Original ranges differ; standardized ranges coincide">
+          <text x="5" y="12" font-size="12">Before: original ranges</text>
+          <text x="260" y="12" font-size="12">After: standardized ranges</text>
+          <text x="5" y="30" font-size="11">MolWt</text><rect x="55" y="20" width="180" height="10" fill="#6498c5"/>
+          <text x="5" y="47" font-size="11">LogP</text><rect x="55" y="37" width="4" height="10" fill="#e5a450"/>
+          <rect x="285" y="20" width="170" height="10" fill="#6498c5"/>
+          <rect x="285" y="37" width="170" height="10" fill="#e5a450"/>
+          <line x1="370" y1="17" x2="370" y2="53" stroke="#183653" stroke-dasharray="3 3"/>
+          <text x="55" y="65" font-size="10">Range: 200 vs 4</text><text x="278" y="65" font-size="10">−1.22</text><text x="366" y="65" font-size="10">0</text><text x="441" y="65" font-size="10">1.22</text>
+        </svg>
+        <p class="note">Illustrative training subset: different numerical scales become comparable.</p>
+      `,
+      what: "The next step is to split the curated dataset into development and independent test sets, choosing a strategy appropriate to the intended generalization task. Within training, missing values can be imputed, further feature selection performed if needed and numerical descriptors scaled when needed. The same fitted transformations are applied to validation and test data. Model training and cross-validation follow; nine descriptors are carried forward from curation.",
+      why: 'Descriptors can have very different numerical ranges. Without scaling, molecular weight may dominate distances simply because its numerical values are larger than LogP. Standardization centers each training descriptor at zero and divides by its standard deviation, giving comparable scales. This is especially useful for KNN, SVM and neural networks.',
+      caution: 'Fit preprocessing only on training data. During cross-validation, refit it within each training fold by including it in the model pipeline. Tree-based models generally do not require scaling.',
+      help: `
+        <h3>1. Split the dataset</h3>
+        <p>Reserve an independent test set before learning preprocessing parameters. Random stratified splits preserve class proportions; scaffold or group splits can better assess generalization to new chemical families. Use cross-validation within the development set.</p>
+        <h3>2. Why scale descriptors?</h3>
+        <p>Molecular weight may range over hundreds of units while LogP varies by only a few units. Distance-based algorithms can therefore give molecular weight disproportionate influence. Scaling changes the numerical representation, not the underlying chemical properties.</p>
+        <h3>3. Standardization</h3>
+        <p><code>StandardScaler()</code> calculates the training mean μ and population standard deviation σ for each feature. Each value x becomes z = (x − μ) / σ. A value at the mean becomes zero; a value one standard deviation above it becomes +1.</p>
+        <p>For training molecular weights 200, 300, 400, μ = 300 and σ ≈ 81.65. The standardized values are −1.225, 0 and +1.225. For LogP values 1, 3, 5, μ = 3 and σ ≈ 1.633, giving the same standardized values. Nonconstant training features have mean zero and population standard deviation one. This does not imply a normal distribution.</p>
+        <h3>4. Min-max scaling and alternatives</h3>
+        <p><code>MinMaxScaler()</code> maps training values to [0, 1] by (x − minimum) / (maximum − minimum). The example molecular weights become 0, 0.5 and 1. Test values outside the training range may fall outside [0, 1].</p>
+        <p><code>RobustScaler()</code> uses the median and interquartile range and can be useful for skewed features or extreme observations. Scaling is usually unnecessary for decision trees and random forests. Binary fingerprint bits may be left unchanged when continuous descriptors are scaled.</p>
+        <h3>5. Python methods: fit and transform</h3>
+        <p><code>fit(X_train)</code> learns parameters, such as medians for imputation and means and standard deviations for scaling.</p>
+        <p><code>transform(X_test)</code> applies previously learned parameters without recalculating them. For example, a test molecular weight of 450 becomes (450 − 300) / 81.65 ≈ 1.84.</p>
+        <p><code>fit_transform(X_train)</code> combines both operations on training data. <code>Pipeline()</code> chains imputation and scaling; include the estimator in the pipeline for cross-validation so preprocessing is fitted separately inside each training fold.</p>
+        <h3>6. What comes next?</h3>
+        <p>Train and tune the classifier using cross-validation, compare feature representations and algorithms, and evaluate the final model on the independent test set. Reuse the fitted preprocessing pipeline for new molecules.</p>
+        <h3>Interesting links</h3>
+        <ul class="resource-links">
+          <li><a href="https://scikit-learn.org/stable/modules/preprocessing.html" target="_blank" rel="noopener noreferrer">scikit-learn preprocessing guide</a></li>
+          <li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html" target="_blank" rel="noopener noreferrer">StandardScaler</a></li>
+          <li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html" target="_blank" rel="noopener noreferrer">MinMaxScaler</a></li>
+          <li><a href="https://scikit-learn.org/stable/common_pitfalls.html" target="_blank" rel="noopener noreferrer">Common pitfalls and data leakage</a></li>
+        </ul>
+      `
+    }
+  ];
+  // ============================================================
+  // SECTION B. WORKFLOW CONFIGURATION AND RENDERING
+  // ============================================================
+  const phases = [
+    { name: 'Data collection', start: 0, end: 3 },
+    { name: 'Data curation', start: 3, end: 7 },
+    { name: 'Feature generation & quality control', start: 7, end: 11 },
+    { name: 'ML preparation', start: 11, end: 13 }
+  ];
+  const counterNames = ['Records', 'Unique compounds', 'Actives', 'Experimental inactives', 'Decoys', 'Descriptors / features'];
+  const $ = id => document.getElementById(id);
+  let current = 0;
+  let timer = null;
+  function escapeHTML(value) {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  // Highlight Python tokens without executing code.
+  function highlightPython(code) {
+    const pattern = /("[^"\n]*"|'[^'\n]*'|#[^\n]*|\b(?:import|from|as|def|if|return|None|for|in|lambda)\b)/g;
+    let last = 0;
+    let output = '';
+    for (const match of code.matchAll(pattern)) {
+      output += escapeHTML(code.slice(last, match.index));
+      const token = match[0];
+      const kind = token.startsWith('#') ? 'comment' : /^["']/.test(token) ? 'string' : 'kw';
+      output += `<span class="${kind}">${escapeHTML(token)}</span>`;
+      last = match.index + token.length;
+    }
+    return output + escapeHTML(code.slice(last));
+  }
+  function buildWorkflow() {
+    phases.forEach(phase => {
+      const group = document.createElement('section');
+      group.className = 'phase';
+      const title = document.createElement('h3');
+      title.textContent = phase.name;
+      group.append(title);
+      const buttons = document.createElement('div');
+      buttons.className = 'steps';
+      for (let i = phase.start; i < phase.end; i++) {
+        const button = document.createElement('button');
+        button.className = 'step';
+        button.dataset.index = i;
+        button.textContent = `${i + 1}. ${stages[i].short}`;
+        button.title = stages[i].title;
+        button.addEventListener('click', () => { pause(); showStage(i); });
+        buttons.append(button);
+      }
+      group.append(buttons);
+      $('workflow').append(group);
+    });
+  }
+  function updateCounters(counts) {
+    const colors = ['', '', 'active', 'inactive', 'decoy', ''];
+    $('overview').innerHTML = counts.map((value, i) => `<div class="counter ${colors[i]}"><strong>${value === null ? '—' : value.toLocaleString('en-US')}</strong>${counterNames[i]}</div>`).join('');
+    const values = counts.slice(2, 5).map(v => v || 0);
+    const total = values.reduce((a, b) => a + b, 0);
+    $('classbar').innerHTML = total ? values.map((v, i) => `<div title="${counterNames[i+2]}: ${v}" style="width:${100*v/total}%;background:${['#31965e','#d15b65','#8795a5'][i]}"></div>`).join('') : '';
+  }
+  function showStage(index) {
+    current = Math.max(0, Math.min(stages.length - 1, index));
+    const stage = stages[current];
+    $('stageTitle').textContent = `Step ${current + 1}. ${stage.title}`;
+    $('prompt').textContent = `In [${current + 1}]:`;
+    $('code').innerHTML = highlightPython(stage.code);
+    $('result').innerHTML = `<div class="reveal">${stage.result}</div>`;
+    $('what').textContent = stage.what;
+    $('why').textContent = stage.why;
+    $('caution').textContent = stage.caution;
+    updateCounters(stage.counts);
+    document.querySelectorAll('.step').forEach(button => {
+      const i = Number(button.dataset.index);
+      button.classList.toggle('current', i === current);
+      button.classList.toggle('done', i < current);
+      if (i === current) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    });
+    $('progress').value = current;
+    $('progressText').textContent = `${current + 1} / ${stages.length}`;
+    $('previous').disabled = current === 0;
+    $('next').disabled = current === stages.length - 1;
+    if (current === stages.length - 1) pause();
+  }
+  // ============================================================
+  // SECTION C. ANIMATION CONTROLS AND CONTEXTUAL HELP
+  // ============================================================
+  const playbackDelay = 20000; // milliseconds per stage
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    $('play').disabled = false;
+    $('pause').disabled = true;
+  }
+  function play() {
+    if (timer !== null) return;
+    if (current === stages.length - 1) showStage(0);
+    $('play').disabled = true;
+    $('pause').disabled = false;
+    timer = setInterval(() => showStage(current + 1), playbackDelay);
+  }
+  $('previous').onclick = () => { pause(); showStage(current - 1); };
+  $('next').onclick = () => { pause(); showStage(current + 1); };
+  $('reset').onclick = () => { pause(); showStage(0); };
+  $('play').onclick = play;
+  $('pause').onclick = pause;
+  $('progress').oninput = event => { pause(); showStage(Number(event.target.value)); };
+  $('helpButton').onclick = () => {
+    pause();
+    $('helpTitle').textContent = stages[current].title;
+    $('helpText').innerHTML = stages[current].help;
+    $('helpDialog').showModal();
+  };
+  $('closeHelp').onclick = () => $('helpDialog').close();
+  // Initialize the application.
+  buildWorkflow();
+  pause();
+  showStage(0);
+</script>
+</body>
+</html>
