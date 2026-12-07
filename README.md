@@ -14,7 +14,7 @@ The collection combines concise visual explanations with interactive examples, n
 
 ## Available Materials
 
-### Infographics (14)
+### Infographics (15)
 
 The infographics provide visual summaries for lectures, independent study and revision. Click a thumbnail to open the full-resolution PNG image.
 
@@ -27,6 +27,7 @@ The infographics provide visual summaries for lectures, independent study and re
 | 05 | **Data Splitting Strategies in Cheminformatics** | Random, stratified, scaffold, cluster-based and temporal splits. | <a href="infographics/05_data_splitting_strategies.png"><img src="infographics/05_data_splitting_strategies.png" width="240" alt="Data Splitting Strategies in Cheminformatics"></a> |
 | 06 | **Machine Learning Algorithms** | Supervised, unsupervised, semi-supervised and reinforcement learning. | <a href="infographics/06_machine_learning_algorithms.png"><img src="infographics/06_machine_learning_algorithms.png" width="240" alt="Machine Learning Algorithms"></a> |
 | 07 | **Overview of Main Machine Learning Methods in Cheminformatics** | Comparison of common predictive, generative and ensemble methods. | <a href="infographics/07_overview_machine_learning_methods.png"><img src="infographics/07_overview_machine_learning_methods.png" width="240" alt="Overview of Main Machine Learning Methods in Cheminformatics"></a> |
+| 07a | **The Perceptron** | Basic structure of an artificial neuron, including inputs, weights, bias, weighted sum and activation function. | <a href="infographics/07a_perceptron.png"><img src="infographics/07a_perceptron.png" width="240" alt="The Perceptron"></a> |
 | 08 | **Model Validation: Metrics for Classification and Regression** | Confusion matrices, ROC-AUC, R² and RMSE. | <a href="infographics/08_model_validation_metrics.png"><img src="infographics/08_model_validation_metrics.png" width="240" alt="Model Validation: Metrics for Classification and Regression"></a> |
 | 09 | **Performance Metrics for Binary Classification** | Visual interpretation of accuracy, precision, recall and specificity. | <a href="infographics/09_binary_classification_metrics.png"><img src="infographics/09_binary_classification_metrics.png" width="240" alt="Performance Metrics for Binary Classification"></a> |
 | 10 | **Why Accuracy Can Be Misleading with Imbalanced Datasets** | An example showing why high accuracy can conceal failure to identify active compounds. | <a href="infographics/10_accuracy_imbalanced_datasets.png"><img src="infographics/10_accuracy_imbalanced_datasets.png" width="240" alt="Why Accuracy Can Be Misleading with Imbalanced Datasets"></a> |
