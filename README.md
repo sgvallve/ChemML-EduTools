@@ -1,4 +1,4 @@
-# ChemML-EduTools-Interactive
+# ChemML-EduTools
 
 ### Educational Infographics and Interactive Learning Tools for Cheminformatics and Machine Learning
 
