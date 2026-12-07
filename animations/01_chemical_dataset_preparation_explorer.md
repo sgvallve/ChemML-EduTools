@@ -1,8 +1,8 @@
 # Chemical Dataset Preparation & Curation Explorer
 
-[![Chemical Dataset Preparation & Curation Explorer screenshot](../screenshots/01_chemical_dataset_preparation_explorer.png)](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/01_chemical_dataset_preparation_explorer.html)
+[![Chemical Dataset Preparation & Curation Explorer screenshot](../screenshots/01_chemical_dataset_preparation_explorer.png)](https://sgvallve.github.io/ChemML-EduTools/animations/01_chemical_dataset_preparation_explorer.html)
 
-**[Launch interactive application](https://sgvallve.github.io/ChemML-EduTools-Interactive/animations/01_chemical_dataset_preparation_explorer.html)** · [HTML source](01_chemical_dataset_preparation_explorer.html) · [Back to main README](../README.md)
+**[Launch interactive application](https://sgvallve.github.io/ChemML-EduTools/animations/01_chemical_dataset_preparation_explorer.html)** · [HTML source](01_chemical_dataset_preparation_explorer.html) · [Back to main README](../README.md)
 
 An interactive application designed to illustrate how raw chemical and bioactivity data can be collected, curated, and prepared for machine learning in drug discovery.
 
