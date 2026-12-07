@@ -46,3 +46,7 @@ All scenarios are simulated examples designed for educational purposes. The acti
 - Interpret ROC-AUC values.
 - Compare classifiers with different predictive performances.
 - Understand how different optimization criteria can lead to different optimal decision thresholds.
+
+## Acknowledgments
+
+The ROC Curve & Classifier Performance Explorer was inspired by the [AI4Chemical Sciences Bootcamp ROC-AUC interactive figure](https://julschleinitz.github.io/ai4chemistry-bootcamp/lectures/roc-auc.html).
